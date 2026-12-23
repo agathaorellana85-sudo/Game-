@@ -1,0 +1,478 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>SAVE SLOT: US</title>
+<meta name="claude:search" content="Prototipo de un RPG pixel art en español. Se explora un pequeño mundo digital, se habla y se recogen recuerdos con controles táctiles o teclado.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>:root{--night:#1d1b3a;--plum:#4b3b72;--mint:#a8e6cf;--peach:#ffc6a8;--paper:#f3eefc;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:inherit}html,body{margin:0;height:100%;background:var(--night);color:var(--paper);font:18px 'Pixelify Sans',monospace;overscroll-behavior:none}
+main{position:relative;height:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;padding:8px;gap:8px}
+canvas{flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated}
+#hud{text-align:center;color:var(--mint);min-height:22px}
+nav{display:flex;justify-content:space-between;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;background:var(--plum);color:var(--paper);border:3px solid var(--mint);border-radius:6px;min-width:52px;min-height:48px;touch-action:none}
+button:focus-visible{outline:3px solid var(--peach)}
+.pad{display:grid;grid-template:repeat(3,48px)/repeat(3,52px)}.pad [data-d=up]{grid-area:1/2}.pad [data-d=left]{grid-area:2/1}.pad [data-d=right]{grid-area:2/3}.pad [data-d=down]{grid-area:3/2}
+#a{width:72px;height:72px;border-radius:50%;margin-right:10px;border-color:var(--peach)}
+#dlg{position:absolute;left:8px;right:8px;bottom:168px;background:var(--paper);color:var(--night);border:4px solid var(--plum);padding:10px 14px}
+#dlg p{margin:4px 0}
+#screen{position:absolute;inset:0;z-index:2;background:var(--night);display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;align-items:center;gap:12px;text-align:center;padding:24px}
+#screen[hidden],#dlg[hidden]{display:none}
+h1{color:var(--peach);font-size:40px;margin:0}#screen button{width:220px}
+#screen>*{flex-shrink:0}#screen h1{font-size:30px}input{font:inherit;width:100%;padding:8px;border:3px solid var(--mint);border-radius:6px;background:var(--paper);color:var(--night)}.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#screen .chips button{width:auto;min-height:40px;padding:0 10px}.card{width:100%;border:3px solid var(--plum);padding:8px;text-align:left}.card p{margin:4px 0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;font-size:30px}#screen .grid button{width:auto;min-height:60px;font-size:30px}#screen .grid .lit{background:var(--peach);transform:scale(1.08)}
+canvas{touch-action:none}
+.sky{position:relative;width:100%;aspect-ratio:1;background:#0f0e26;border:3px solid var(--plum)}.sky svg{position:absolute;inset:0;width:100%;height:100%}#screen .sky button{position:absolute;transform:translate(-50%,-50%);width:40px;min-width:0;min-height:40px;padding:0;border:0;background:none;color:var(--paper);font-size:24px}#screen .sky button.lit{color:var(--peach);font-size:34px}
+#screen .big{font-size:64px;margin:0}.roll{height:45vh;overflow:hidden;width:100%}.roll>div{animation:roll 16s linear forwards}@keyframes roll{from{transform:translateY(45vh)}to{transform:translateY(0)}}@media (prefers-reduced-motion:reduce){.roll{overflow:auto}.roll>div{animation:none}}
+.sunrise{width:100%;padding:28px 0;font-size:72px;border-radius:8px;border:3px solid var(--plum);background:linear-gradient(#1d1b3a,#4b3b72 55%,#ffc6a8);animation:rise 1.2s ease-out}@keyframes rise{from{filter:brightness(.3)}}@media (prefers-reduced-motion:reduce){.sunrise{animation:none}}
+</style></head><body>
+<main><canvas id="c" width="320" height="384" aria-label="Juego"></canvas>
+<div id="hud"></div>
+<div id="screen"></div>
+<div id="dlg" hidden><b></b><p></p></div>
+<nav><div class="pad"><button data-d="up">▲</button><button data-d="left">◀</button><button data-d="right">▶</button><button data-d="down">▼</button></div>
+<div><button id="a">A</button><button id="p">Pausa</button></div></nav></main>
+<script>// PEGA AQUÍ tus datos de Supabase (Project URL y clave pública "anon" o "publishable"). Nunca la clave secreta.
+const SB_URL='';
+const SB_KEY='';
+// Textos editables. Todo esto es ficción del juego.
+const T={
+ A:'April',J:'Jenn',
+ intro:[['','Un mundo pequeño acaba de encenderse.'],['J','Alguien dejó una partida a medias.'],['','Muévete con las flechas. Pulsa A frente a algo para mirarlo.']],
+ console:[['','SLOT 1: "US". Faltan datos: 1 recuerdo y 1 compañera.'],['J','Bueno. Vamos a completarla.']],
+ frag:[['','Conseguiste: Fragmento de estrella.'],['J','Qué bonito brilla.']],
+ noFrag:[['A','¿Hola? La puerta necesita algo que brille. Sin presión. Bueno, un poco.']],
+ meet:[['A','Al fin. Llevo una eternidad detrás de esta puerta.'],['J','El mundo se encendió hace cinco minutos.'],['A','Una eternidad muy corta.'],['J','Perdón por la espera. ¿Vienes conmigo?'],['A','...Vale. Pero no te acostumbres.'],['','Fin del capítulo 1: The Beginning. Arriba se abrió una puerta.']],
+ tree:[['J','Un árbol. Se ve tranquilo.']],
+ secret:[['','Secreto: el árbol guardaba una nota.'],['','"Las mejores partidas no se terminan con prisa."']]
+};
+// Preguntas: cambia textos u opciones sin tocar el motor. No repitas los id.
+const Q=[
+ {name:'Cristal de las risas',list:[{id:'santa',q:'Si fueras duende de Santa, ¿cuál sería tu excusa para no trabajar?'},{id:'zombi',q:'Apocalipsis zombi: ¿qué haces primero?',opts:['Esconderme','Pelear','Buscar comida']}]},
+ {name:'Cristal de los mundos',list:[{id:'mundo',q:'¿Qué mundo ficticio elegirías visitar?',opts:['Uno de anime','Uno de terror','El espacio']},{id:'actividad',q:'¿Qué actividad te gustaría compartir?',opts:['Ver anime','Jugar Roblox','Mirar estrellas']}]},
+ {name:'Cristal de los detalles',list:[{id:'detalle',q:'¿Qué pequeño detalle puede alegrarte el día?'},{id:'cancion',q:'¿Qué escuchas cuando quieres estar tranquila?'}]},
+ {name:'Cristal de algún día',list:[{id:'dia',q:'¿Qué harías si pudiéramos pasar un día juntas?'},{id:'primero',q:'En ese día, ¿quién se pondría nerviosa primero?',opts:['April','Jenn','Las dos']}]}
+];
+T.door=[['J','Hay una puerta nueva.'],['A','Si sale un examen, me voy.']];
+T.room=[['','Question Room. No hay respuestas correctas.'],['J','Toca un cristal. Podemos cambiar lo que digamos.']];
+T.all=[['J','Ya encendimos todos.'],['A','Solo respondí porque los cristales insistieron.']];
+// Memory Lane (ficción del juego, editable): [icono, mensaje oculto]
+const CARDS=[['🎮','Jugar en equipo es perder juntas.'],['🌙','Las horas pasan raro de noche.'],['🔭','Hay cosas bonitas que se ven despacio.'],['🎧','Una canción puede guardar un momento.'],['👻','El susto se comparte mejor.'],['🎅','Los duendes merecen vacaciones.'],['🍿','Un capítulo más. Solo uno.'],['🥊','Sarcasmo cargado. Esquiva.']];
+const THINGS=['🍎','🔑','📷','🕯️','🧸','🎲','🌷','☂️','📚','🧦','🪐','🍪'];
+T.chest=[['','Conseguiste: Llavero de cometa.'],['J','Uno para el equipo.'],['A','Si lo pierdes, no fui yo.']];
+T.lane=[['','Memory Lane: cartas, campanas, una escena y un cofre.']];
+T.arcade=[['','Arcade. Toca una máquina.'],['A','Voy a ganar. Vayan asumiéndolo.']];
+T.sky=[['','Astronomy Room. Cuatro telescopios, cuatro figuras.'],['J','Me quedaría aquí un rato.'],['A','Diez minutos. ...Bueno, veinte.']];
+let vol=1,ac,muted=false,step=0;
+const TUNE=[262,330,392,494,440,392,330,0,294,349,440,523,494,392,294,0];
+function beep(f,d=.18,v=.05,type='square'){if(!ac||muted||!f)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(Math.max(.0001,v*vol),ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function startAudio(){if(ac){ac.resume();return}ac=new (window.AudioContext||window.webkitAudioContext)();setInterval(()=>{if(document.hidden)return;const i=step++%16,r=typeof S==='object'?S.room:1;if(typeof FIN!=='undefined'&&FIN){const n=[392,0,494,587,0,523,494,0,440,0,523,659,587,0,494,0][i];beep(n,.9,.03,'sine');if(i%4===0)beep([196,220,175,196][i/4],1.6,.04,'triangle');return}if(r===6){if(i%4===0)beep([98,104,98,139][i/4],1,.05,'triangle');return}if(r===7||r===8){beep([523,523,659,523,784,0,659,0,587,587,698,587,880,0,784,0][i],.22,.025,'triangle');return}if(r===5){if(i%2===0)beep(TUNE[i]*2,.7,.02,'sine');return}beep(TUNE[i],.25,.025);if(i%4===0)beep(TUNE[i]/2,.6,.05,'triangle')},260)}
+// Zona 3: Memory Lane
+let gid=0,SEQ=[],ANS='';
+function panel(title,sub){gid++;playing=false;held=null;screen(title,'',[]);const s=$('#screen');return{s,info:el('p',sub,s)}}
+const leave=s=>el('button','Volver a la sala',s).onclick=()=>{gid++;resume()};
+function choose(title,help,start){const{s}=panel(title,help);el('button','Normal',s).onclick=()=>start(false);el('button','Difícil',s).onclick=()=>start(true);leave(s)}
+function win(k,msg){if(!S.mem[k]){S.mem[k]=true;S.xp+=30}save();const{s}=panel('¡Lo lograste!',msg);leave(s)}
+function lose(msg,again){const{s}=panel('Casi',msg);el('button','Reintentar',s).onclick=again;leave(s)}
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function match(hard){const id=gid+1,n=hard?8:6,{s,info}=panel('Cartas',hard?'Máximo 18 intentos':'Encuentra las parejas');
+ const g=el('div','',s);g.className='grid';let open=[],found=0,moves=0,wait=false;
+ mix([...CARDS.slice(0,n),...CARDS.slice(0,n)]).forEach(([icon,msg])=>{const b=el('button','?',g);b.onclick=()=>{
+  if(wait||b.textContent!=='?')return;b.textContent=icon;open.push([b,icon]);if(open.length<2)return;moves++;
+  const[[a,x],[c,y]]=open;open=[];
+  if(x===y){found++;info.textContent=msg;if(found===n){const k=hard?'hard':'normal';S.rec[k]=Math.min(moves,S.rec[k]||999);return win('m',`${moves} intentos. Tu récord: ${S.rec[k]}.`)}}
+  else{wait=true;setTimeout(()=>{if(id!==gid)return;a.textContent=c.textContent='?';wait=false},900)}
+  if(hard&&moves>=18)lose('Se acabaron los intentos.',()=>match(true))}});leave(s)}
+function sequence(hard){const id=gid+1,goal=hard?8:5,{s,info}=panel('Campanas','Mira y repite');const g=el('div','',s);g.className='grid';
+ let pos=0,busy=true;SEQ=[];
+ const light=i=>{beep([262,330,392,523][i],.3,.07);pads[i].className='lit';setTimeout(()=>pads[i].className='',350)};
+ const turn=()=>{busy=true;pos=0;SEQ.push(Math.random()*4|0);info.textContent=`Ronda ${SEQ.length} de ${goal}: mira`;
+  SEQ.forEach((v,k)=>setTimeout(()=>{if(id!==gid)return;light(v);if(k===SEQ.length-1)setTimeout(()=>{if(id===gid){busy=false;info.textContent='Tu turno'}},450)},600+k*(hard?450:650)))};
+ const pads=['🌙','⭐','💗','🍀'].map((t,i)=>{const b=el('button',t,g);b.onclick=()=>{if(busy)return;light(i);
+  if(i!==SEQ[pos])return lose('Esa no era.',()=>sequence(hard));
+  if(++pos===SEQ.length){if(pos===goal)return win('q','La melodía quedó completa.');busy=true;setTimeout(()=>{if(id===gid)turn()},700)}};return b});
+ leave(s);turn()}
+function observe(hard,round=1){const id=gid+1,all=mix(THINGS),shown=all.slice(0,hard?8:5),secs=hard?4:6;
+ const{s,info}=panel('Escena '+round+' de 3',`Memoriza estos objetos (${secs} s)`);const g=el('div','',s);g.className='grid';
+ shown.forEach(t=>el('span',t,g));leave(s);
+ setTimeout(()=>{if(id!==gid)return;ANS=all[hard?8:5];g.textContent='';info.textContent='¿Cuál NO estaba?';
+  mix([ANS,...shown.slice(0,3)]).forEach(t=>el('button',t,g).onclick=()=>{if(t!==ANS)return lose('Ese sí estaba.',()=>observe(hard));round<3?observe(hard,round+1):win('o','No se te escapó nada.')})},secs*1000)}
+function chest(){const n=Object.keys(S.mem).length;if(n<3)return say([['',`El cofre tiene 3 cerraduras. Abiertas: ${n}.`]]);
+ if(!S.chest){S.chest=true;S.xp+=50;save()}say(T.chest)}
+// Zona 4: Arcade. Coordenadas lógicas 160x192
+let G=null;
+const GOAL={hc:[20,30],sr:[10,18]};
+function startGame(kind,hard){gid++;resume();G={kind,hard,score:0,lives:3,items:[],wait:.6,x:80,y:0,vy:0,inv:0,goal:GOAL[kind]?.[+hard]};if(!GOAL[kind])init2()}
+const catcher=()=>choose('Heart Catcher','Mueve con ◀ ▶. Atrapa 💗 y esquiva 💣. Ganas con 20 (difícil 30) y tienes 3 vidas.',h=>startGame('hc',h));
+const runner=()=>choose('Star Runner','Salta con A o ▲. Junta ⭐ y salta las 🪨. Ganas con 10 (difícil 18) y tienes 3 vidas.',h=>startGame('sr',h));
+function jump(){if(G?.kind==='bp')return pop(G.x,G.y);if(G?.kind==='tp'&&G.ground){G.vy=-190;G.ground=false;beep(520,.08,.04)}if(G&&G.kind==='sr'&&G.y===0){G.vy=190;beep(520,.08,.04)}}
+function tick(dt){if(!GOAL[G.kind])return tick2(dt);const hc=G.kind==='hc';G.wait-=dt;G.inv-=dt;
+ if(hc){G.x=Math.max(8,Math.min(152,G.x+((held==='right')-(held==='left'))*110*dt));
+  if(G.wait<=0){G.wait=Math.max(.4,.9-G.score*.02);G.items.push({x:8+Math.random()*144,y:0,bad:Math.random()<(G.hard?.4:.25)})}}
+ else{if(held==='up')jump();G.vy-=520*dt;G.y=Math.max(0,G.y+G.vy*dt);if(G.y===0)G.vy=0;
+  if(G.wait<=0){G.wait=1.1+Math.random()*.7;G.items.push({x:170,bad:Math.random()<.5})}}
+ const v=hc?50+G.score*2+(G.hard?15:0):70+G.score*4+(G.hard?25:0);G.speed=v;
+ G.items=G.items.filter(o=>{if(hc)o.y+=v*dt;else o.x-=v*dt;
+  const hit=hc?o.y>158&&o.y<178&&Math.abs(o.x-G.x)<12:Math.abs(o.x-30)<9&&(o.bad?G.y<12&&G.inv<=0:G.y>12);
+  if(!hit)return hc?o.y<192:o.x>-10;
+  if(o.bad){G.lives--;G.inv=1;beep(90,.3,.08)}else{G.score++;beep(880,.1,.05)}return false});
+ if(G.score>=G.goal||G.lives<=0)finish()}
+function finish(){if(G.boss){const w=G.score>=G.goal;G=null;return bossEnd(w)}const{kind,hard,score,goal}=G,k=kind+(hard?'H':''),won=score>=goal;G=null;
+ S.rec[k]=Math.max(score,S.rec[k]||0);if(won&&!S.mem[kind]){S.mem[kind]=true;S.xp+=30}save();
+ const{s}=panel(won?'¡Ganaste!':'Fin del juego',`Puntos: ${score}. Récord: ${S.rec[k]}.`);
+ el('button','Jugar otra vez',s).onclick=()=>startGame(kind,hard);leave(s)}
+function drawGame(){if(!GOAL[G.kind])return draw2();const hc=G.kind==='hc';ctx.setTransform(2,0,0,2,0,0);R('#1d1b3a',0,0,160,192);
+ for(let i=0;i<20;i++)R('#6a589a',(i*47)%160,(i*29)%140,1,1);ctx.font='12px sans-serif';
+ for(const o of G.items){if(hc)ctx.fillText(o.bad?'💣':'💗',o.x-6,o.y);else ctx.fillText(o.bad?'🪨':'⭐',o.x-6,o.bad?148:122)}
+ R('#4b3b72',0,hc?176:150,160,42);
+ sprite(JEN,P2,((hc?G.x:30)-8)/16,((hc?160:134)-G.y)/16);
+ ctx.fillStyle='#f3eefc';ctx.fillText(`${G.score}/${G.goal}  ${'♥'.repeat(Math.max(0,G.lives))}`,6,14)}
+// Plataformas [x,y,ancho], estrellas [x,y], enemigos [y,min,max]
+const LEVELS=[
+ {p:[[0,170,160],[20,142,40],[75,114,40],[110,86,40]],s:[[40,134],[95,106],[130,78]],e:[[170,70,140]]},
+ {p:[[0,170,60],[95,170,65],[60,142,30],[10,114,40],[70,86,40],[125,70,30]],s:[[75,134],[25,106],[90,78],[140,62]],e:[[170,100,155],[86,72,108]]},
+ {p:[[0,170,40],[70,170,30],[130,170,30],[25,142,30],[70,114,35],[120,86,40],[60,58,40],[5,30,40]],s:[[85,162],[87,106],[140,78],[20,22]],e:[[114,72,103],[86,122,158],[58,62,98]]}];
+const HELP={tp:'◀ ▶ para moverte, A o ▲ para saltar. Junta todas las estrellas de 3 niveles. Pisa a los bichos; si te tocan o caes pierdes una vida.',
+ bp:'Toca las burbujas (o mueve la mira y pulsa A). Seguidas hacen combo. 45 segundos: 60 puntos (difícil 130).',
+ dc:'Muévete en 4 direcciones y esquiva todo. Sobrevive 30 s (difícil 45) con 3 vidas.'};
+const NAME={tp:'Tiny Platformer',bp:'Bubble Pop',dc:'Dodge the Chaos'};
+const play2=k=>choose(NAME[k],HELP[k],h=>startGame(k,h));
+function level(n){const L=LEVELS[n];Object.assign(G,{n,x:10,y:170,vy:0,ground:true,inv:1,stars:L.s.map(a=>[...a]),foes:L.e.map(([y,a,b])=>({x:b,y,a,b,d:-1}))})}
+function init2(){const k=G.kind;if(k==='tp'){G.goal=11;G.lives=G.hard?2:3;level(0)}
+ if(k==='bp')Object.assign(G,{goal:G.hard?130:60,time:0,combo:0,lastPop:-9,x:80,y:96});
+ if(k==='dc')Object.assign(G,{goal:G.hard?45:30,time:0,x:80,y:100})}
+const axis=(a,b)=>(held===b)-(held===a);
+function pop(x,y){const i=G.items.findIndex(o=>Math.hypot(o.x-x,o.y-y)<o.r+8);if(i<0){G.combo=0;return}
+ G.items.splice(i,1);G.combo=G.time-G.lastPop<2.5?G.combo+1:1;G.lastPop=G.time;G.score+=Math.min(G.combo,5);beep(500+G.combo*60,.08,.05)}
+function tick2(dt){const k=G.kind;G.inv-=dt;
+ if(k==='bp'){G.time+=dt;G.wait-=dt;G.x=Math.max(0,Math.min(160,G.x+axis('left','right')*90*dt));G.y=Math.max(20,Math.min(190,G.y+axis('up','down')*90*dt));
+  if(G.wait<=0){G.wait=G.hard?.55:.5;G.items.push({x:12+Math.random()*136,y:200,r:G.hard?11:15})}
+  G.items.forEach(o=>o.y-=(20+G.time*.4+(G.hard?12:0))*dt);G.items=G.items.filter(o=>o.y>-10);if(G.time>=45)finish();return}
+ if(k==='dc'){G.time+=dt;G.wait-=dt;G.score=Math.floor(G.time);G.x=Math.max(8,Math.min(152,G.x+axis('left','right')*90*dt));G.y=Math.max(30,Math.min(180,G.y+axis('up','down')*90*dt));
+  if(G.wait<=0){G.wait=Math.max(.35,.9-G.time*.012)*(G.hard?.8:1);const v=45+G.time*1.5,side=Math.random()<.35,l=Math.random()<.5;
+   G.items.push(side?{x:l?-8:168,y:30+Math.random()*150,vx:l?v:-v,vy:0}:{x:8+Math.random()*144,y:-8,vx:0,vy:v})}
+  G.items=G.items.filter(o=>{o.x+=o.vx*dt;o.y+=o.vy*dt;if(G.inv<=0&&Math.abs(o.x-G.x)<9&&Math.abs(o.y-G.y)<11){G.lives--;G.inv=1;beep(90,.3,.08);return false}return o.x>-12&&o.x<172&&o.y<204});
+  if(G.score>=G.goal||G.lives<=0)finish();return}
+ const L=LEVELS[G.n];if(held==='up')jump();const old=G.y;
+ G.x=Math.max(5,Math.min(155,G.x+axis('left','right')*70*dt));G.vy+=520*dt;G.y+=G.vy*dt;G.ground=false;
+ for(const[x,y,w]of L.p)if(G.vy>=0&&old<=y&&G.y>=y&&G.x>x-4&&G.x<x+w+4){G.y=y;G.vy=0;G.ground=true}
+ const hurt=()=>{G.lives--;beep(90,.3,.08);Object.assign(G,{x:10,y:170,vy:0,inv:1.5})};
+ if(G.y>210)hurt();
+ G.foes=G.foes.filter(f=>{f.x+=f.d*(G.hard?35:22)*dt;if(f.x<f.a)f.d=1;if(f.x>f.b)f.d=-1;
+  if(Math.abs(f.x-G.x)<9&&Math.abs(f.y-G.y)<10){if(G.vy>0&&old<f.y-6){G.vy=-120;beep(300,.1,.06);return false}if(G.inv<=0)hurt()}return true});
+ G.stars=G.stars.filter(([x,y])=>{if(Math.abs(x-G.x)<10&&Math.abs(y-(G.y-10))<14){G.score++;beep(880,.1,.05);return false}return true});
+ if(G.lives<=0)return finish();
+ if(!G.stars.length){if(G.n<2)level(G.n+1);else finish()}}
+function draw2(){const k=G.kind;ctx.setTransform(2,0,0,2,0,0);R('#1d1b3a',0,0,160,192);ctx.font='12px sans-serif';
+ const me=(x,y)=>{if(!(G.inv>0&&(G.inv*10|0)%2))sprite(JEN,P2,(x-8)/16,(y-16)/16)};
+ if(k==='bp'){for(const o of G.items){ctx.strokeStyle='#a8e6cf';ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,7);ctx.stroke();R('#f3eefc',o.x-4,o.y-4,2,2)}R('#ffc6a8',G.x-5,G.y,11,1);R('#ffc6a8',G.x,G.y-5,1,11)}
+ if(k==='dc'){for(const o of G.items)ctx.fillText(G.boss?'❄️':'🌀',o.x-6,o.y+4);me(G.x,G.y+10)}
+ if(k==='tp'){for(const[x,y,w]of LEVELS[G.n].p){R('#4b3b72',x,y,w,8);R('#a8e6cf',x,y,w,2)}for(const[x,y]of G.stars)ctx.fillText('⭐',x-6,y+4);for(const f of G.foes)ctx.fillText('👾',f.x-6,f.y);me(G.x,G.y)}
+ ctx.fillStyle='#f3eefc';ctx.fillText(k==='bp'?`${G.score}/${G.goal}  ${Math.ceil(45-G.time)}s  x${G.combo}`:`${k==='tp'?'N'+(G.n+1)+'  ':''}${G.score}/${G.goal}  ${'♥'.repeat(Math.max(0,G.lives))}`,6,14)}
+// Zona 5: constelaciones. Posiciones en % (dibujo simplificado)
+const SKY=[
+ {name:'Orión',stars:[[25,14],[73,18],[36,52],[50,48],[64,44],[28,86],[76,82]],edges:[[0,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6]],fact:'Betelgeuse es una supergigante rojiza y Rigel una supergigante azulada. En diciembre Orión se ve muy bien por las noches.',story:'"Tres estrellas en fila", dijo Jenn. "Fáciles de encontrar otra vez."'},
+ {name:'Casiopea',stars:[[10,32],[30,66],[50,45],[70,72],[90,34]],edges:[[0,1],[1,2],[2,3],[3,4]],fact:'Sus cinco estrellas brillantes forman una W. Está al lado contrario de la Estrella Polar respecto al Carro.',story:'April juró que era una M. Jenn le dijo que todo depende de la hora.'},
+ {name:'El Carro (Osa Mayor)',stars:[[8,28],[23,35],[38,46],[54,54],[58,76],[86,77],[90,50]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]],fact:'El Carro es parte de la Osa Mayor. La línea de Merak a Dubhe apunta hacia la Estrella Polar.',story:'Encontraron el norte. April fingió que nunca se habían perdido.'},
+ {name:'El Cisne',stars:[[50,10],[50,40],[50,90],[18,34],[82,52]],edges:[[0,1],[1,2],[3,1],[1,4]],fact:'Deneb forma el Triángulo de verano con Vega y Altair. Albireo, con un telescopio pequeño, muestra dos estrellas: dorada y azul.',story:'Dos colores distintos, vistos desde aquí como un solo punto.'}];
+function sky(n,hard){const c=SKY[n],id=gid+1,{s,info}=panel(c.name,hard?'Memoriza la figura: se borrará en 4 s':'Toca dos estrellas para unir cada línea');
+ const box=el('div','',s);box.className='sky';const art=el('div','',box),done=[],btn=[];let sel=null,guide=true;
+ const paint=()=>art.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+c.edges.map(([a,b],k)=>done[k]||guide?`<line x1="${c.stars[a][0]}" y1="${c.stars[a][1]}" x2="${c.stars[b][0]}" y2="${c.stars[b][1]}" stroke="#ffe27a" stroke-opacity="${done[k]?1:.3}" vector-effect="non-scaling-stroke" stroke-width="3"/>`:'').join('')+'</svg>';
+ c.stars.forEach(([x,y],i)=>{const b=btn[i]=el('button','✦',box);b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Estrella '+(i+1));b.onclick=()=>{
+  if(sel===null){sel=i;b.className='lit';return}
+  const k=c.edges.findIndex(([a,d])=>(a===sel&&d===i)||(d===sel&&a===i));btn[sel].className='';sel=null;
+  if(k<0){beep(120,.15,.05);info.textContent='Esas dos no se unen';return}
+  done[k]=true;beep(600+k*60,.15,.05);info.textContent='¡Línea unida!';paint();
+  if(c.edges.every((_,j)=>done[j]))finishSky(n)}});
+ paint();leave(s);if(hard)setTimeout(()=>{if(id===gid){guide=false;paint()}},4000)}
+function finishSky(n){const c=SKY[n];if(!S.sky[n]){S.sky[n]=true;S.xp+=25}const total=Object.keys(S.sky).length;save();
+ const{s}=panel(c.name,c.story);el('p','Dato real: '+c.fact,s);el('p',`Colección: ${total} de 4`,s);
+ if(total===4)el('p','Atlas completo. Mensaje secreto: "No hace falta verlo todo hoy. El cielo sigue mañana."',s);leave(s)}
+const telescope=n=>choose(SKY[n].name,'Une las estrellas. En difícil la guía desaparece.',h=>sky(n,h));
+// Zona 6: Horror Room (ficción, sin sangre)
+const MAP6=['WWWWWWWWWW','W...L....W','W.a....b.W','W.WWW.WW.W','W........W','WW.W..W.WW','W..W..W..W','W.WW..WW.W','W.c....m.W','W.WW..WW.W','W........W','WWWWDWWWWW'];
+const NOTES={a:'Primera cifra: las estrellas del Cinturón de Orión.',b:'Segunda cifra: las lunas que tiene la Tierra.',c:'Tercera cifra: las estrellas principales del Carro.'};
+let ghost={x:8,y:1,t:0},flash=0;
+const calm=()=>{ghost={x:8,y:1,t:-2};flash=0};
+function enterHorror(){calm();const{s}=panel('Horror Room','Busca 3 notas y abre el candado. Algo te seguirá cuando leas la primera.');
+ const start=hard=>{S.h.hard=hard;calm();save();resume()};
+ el('button','Normal',s).onclick=()=>start(false);el('button','Difícil',s).onclick=()=>start(true);
+ const b=el('button','Sustos reducidos: '+(S.soft?'sí':'no'),s);b.onclick=()=>{S.soft=!S.soft;save();enterHorror()}}
+function chase(){const q=[[ghost.x,ghost.y,null]],seen=new Set([ghost.x+','+ghost.y]);
+ while(q.length){const[x,y,first]=q.shift();for(const[dx,dy]of Object.values(D)){const nx=x+dx,ny=y+dy,f=first||[nx,ny];
+  if(nx===S.x&&ny===S.y){[ghost.x,ghost.y]=f;return}
+  if(MAP6[ny]?.[nx]==='.'&&!seen.has(nx+','+ny)){seen.add(nx+','+ny);q.push([nx,ny,f])}}}}
+function horrorStep(dt){flash-=dt;if(S.room!==6||!playing||!$('#dlg').hidden||!(S.h.a||S.h.b||S.h.c))return;
+ ghost.t+=dt;if(ghost.t>=(S.h.hard?.42:.65)){ghost.t=0;chase()}
+ if(ghost.x===S.x&&ghost.y===S.y){calm();Object.assign(S,{x:4,y:10,px:4,py:10});held=null;
+  if(!S.soft){flash=.35;beep(70,.6,.15,'sawtooth')}say([['','La sombra te alcanzó. Vuelves a la entrada; conservas tus notas.']])}}
+function look(c){if(NOTES[c]){S.h[c]=true;save();return say([['',NOTES[c]]])}
+ if(c==='m'){S.h.m=true;save();return say([['','Un osito. Tiene una etiqueta: "No me gusta estar solo".'],['A','...Me lo llevo. No preguntes.']])}
+ if(c==='L')lock()}
+function lock(){const{s,info}=panel('Candado','Escribe las tres cifras.');const f=el('input','',s);f.inputMode='numeric';f.maxLength=3;f.setAttribute('aria-label','Código');
+ el('button','Abrir',s).onclick=()=>{if(f.value!=='317'){info.textContent='No abre. Revisa las notas.';return}escape()};leave(s)}
+function escape(){const k=S.h.m?'friend':'dawn';if(!S.ends[k]){S.ends[k]=true;S.xp+=40}S.h={};
+ Object.assign(S,{room:5,x:4,y:1,px:4,py:2,dir:'down'});save();
+ horrorEnd(k,0)}
+const HEND={
+ dawn:['Final: Amanecer',[['🔓','El candado cae. La puerta cruje y, por primera vez, la casa se queda callada.'],['👣','Corren por el pasillo. Jenn va delante. April jura que solo va detrás para cubrirla.'],['🕯️','Al fondo, la sombra se detiene en el umbral. No las sigue. Parece estar buscando algo pequeño.'],['🌅','Afuera ya amanece. "¿Te asustaste?", pregunta Jenn. "Estaba calentando", responde April, sin soltarle la manga.'],['🧸','Desde una ventana, la sombra se despide despacio. Quizá haya otra forma de salir de esta casa...']]],
+ friend:['Final: Compañía',[['🔓','El candado cae, pero Jenn no sale. Deja el osito en el suelo.'],['👻','La sombra se acerca. April levanta los puños. Luego ve cómo abraza al osito y los baja.'],['💬','"Pensé que todos se iban", susurra la sombra. "Puedes venir hasta la puerta", dice Jenn.'],['✨','La sombra se vuelve una lucecita tibia. Las velas de la casa se encienden una por una.'],['🌅','La lucecita las acompaña hasta el amanecer. "No estoy llorando", dice April. Nadie había preguntado.']]]};
+function horrorEnd(k,i){const[title,pages]=HEND[k],[icon,text]=pages[i],{s}=panel(title,text);
+ const art=el('div',icon,s);art.className='sunrise';art.style.opacity=.45+i*.13;s.prepend?.(art);beep(262+i*65,.8,.05,'sine');
+ const last=i===pages.length-1;if(last)el('p',`Finales descubiertos: ${Object.keys(S.ends).length} de 2`,s);
+ el('button',last?'Volver a Astronomy':'Continuar',s).onclick=last?resume:()=>horrorEnd(k,i+1)}
+function darkness(){const x=S.x*16+8,y=S.y*16+8,g=ctx.createRadialGradient(x,y,14,x,y,S.soft?110:60);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${S.soft?.7:.96})`);
+ ctx.fillStyle=g;ctx.fillRect(0,0,160,192);
+ if(S.h.a||S.h.b||S.h.c){ctx.font='13px sans-serif';ctx.fillText(S.soft?'☁️':'👻',ghost.x*16+1,ghost.y*16+13)}
+ if(flash>0&&!S.soft){ctx.fillStyle='rgba(243,238,252,.6)';ctx.fillRect(0,0,160,192)}}
+// Zona 7: Santa's Secret
+const MAP7=['TTTTTTTTTT','T........T','T.!....@.T','T........T','T...s....T','T........T','T..T..T..T','T.....#..T','T........T','T.T....T.T','T........T','TTTTDTTTTT'];
+const MAP8=['WWWWWWWWWW','W.f....f.W','W........W','W........W','W..WWWW..W','W........W','W........W','W..WWWW..W','W....f...W','W........W','W........W','WWWWDWWWWW'];
+const ITEMS=['la lista de regalos','las galletas de emergencia','la estrella del árbol'];
+const TAUNTS=['"¡Fuera! ¡Es mi casa!"','"Los duendes no tienen permiso."','"Le voy a decir a mi mamá."'];
+let kids=[],kt=0;
+const santaState=()=>S.santa||(S.santa={lvl:0,got:false,canes:{},done:false});
+function setKids(){kids=[3,6,9].slice(0,santaState().lvl>=2?3:S.house+1).map((y,i)=>({y,x:i%2?1:8,d:i%2?1:-1}));kt=-.6}
+function enterHouse(h){const z=santaState();if(h>z.lvl)return say([['A','Cerrada. Qué hospitalidad.']]);
+ Object.assign(S,{room:8,house:h,x:4,y:10,px:4,py:10,dir:'up'});setKids();save()}
+function leaveHouse(){const[x,y]=[[2,3],[7,3],[6,8]][S.house];Object.assign(S,{room:7,x,y,px:x,py:y,dir:'down'});save()}
+function kidStep(dt){if(S.room!==8||!playing||G||!$('#dlg').hidden)return;if(!kids.length)setKids();
+ kt+=dt;if(kt>=(.55-S.house*.08)){kt=0;for(const k of kids){if(k.x+k.d<1||k.x+k.d>8)k.d=-k.d;k.x+=k.d}}
+ if(kids.some(k=>k.x===S.x&&k.y===S.y)){leaveHouse();held=null;beep(150,.3,.08);say([['',TAUNTS[Math.random()*3|0]],['','Te echaron de la casa.'],['J','Respira. Volvemos a intentarlo.']])}}
+function search(x,y){const z=santaState(),h=S.house;
+ if(x===7){if(z.canes[h])return say([['','Ya no queda nada.']]);z.canes[h]=true;save();return say([['','¡Secreto! Un bastón de caramelo escondido.']])}
+ if(y===8)return say([['A','Calcetines. Maravilloso. Me cambió la vida.']]);
+ if(h!==z.lvl||z.got)return say([['','Aquí no hay encargos.']]);
+ if(h===0)return take();lamps()}
+function take(){const z=santaState();z.got=true;S.xp+=30;save();say([['',`Conseguiste ${ITEMS[z.lvl]}.`],['J','Ahora, a la salida.']])}
+function lamps(){const{s,info}=panel('Cajón con luces','Enciende las 4. Cada botón cambia su luz y las de al lado.');const g=el('div','',s);g.className='grid';
+ const on=[false,true,false,false],b=on.map((_,i)=>{const e=el('button','',g);e.onclick=()=>{for(const j of[i-1,i,i+1])if(j>=0&&j<4)on[j]=!on[j];paint();if(on.every(Boolean)){resume();take()}};return e});
+ const paint=()=>b.forEach((e,i)=>e.textContent=on[i]?'💡':'⚫');paint();leave(s)}
+function santa(){const z=santaState();
+ if(z.got){z.got=false;z.lvl++;S.xp+=30;save();return say([['','Santa: "Encargo recibido. Casi a tiempo."'],['A','De nada, ¿eh?']],santa)}
+ if(z.lvl<3)return say([['',`Santa: "Nivel ${z.lvl+1}. Traigan ${ITEMS[z.lvl]} de la casa ${z.lvl+1}. Cuidado con los niños."`],['A','Yo vigilo y tú buscas. Vigilar también cansa.']]);
+ if(!z.done)return say([['','Santa: "El Rey del Berrinche viene por los regalos."'],['A','Por fin alguien de mi tamaño.'],['','Esquiva sus bolas de nieve durante 25 segundos.']],boss);
+ if(Object.keys(z.canes).length===3){if(!z.hat){z.hat=true;S.xp+=50;save()}return say([['','Recompensa secreta: Gorro de duende legendario.'],['J','Te queda bien.'],['A','No. Empieces.']])}
+ say([['','Santa: "Misión cumplida. Me dicen que hay bastones escondidos en las casas."']])}
+function boss(){startGame('dc',false);G.boss=true;G.goal=25}
+function bossEnd(won){if(won){santaState().done=true;S.xp+=100;save()}
+ const{s}=panel(won?'¡Berrinche vencido!':'Te cubrió de nieve',won?'Los regalos están a salvo. Las duendes renuncian a las horas extra.':'Puedes intentarlo otra vez.');
+ if(!won)el('button','Reintentar',s).onclick=boss;leave(s)}
+// Zona 8: historias de ficción. Cada nodo: [texto, [[opción, nodo]]]. Sin opciones = final
+const STORIES=[
+{name:'The First Message',n:{
+ a:['Nora ve un video sobre lluvia en TikTok. La autora, Iris, responde comentarios a las 2 a. m.',[['Escribir algo gracioso','b'],['Preguntar por la canción','c']]],
+ b:['"Tu paraguas merece un abogado". Iris contesta: "Ya contrató uno".',[['Seguir la broma','d'],['Preguntarle cómo está','e']]],
+ c:['Iris manda el nombre de la canción y pregunta: "¿Siempre escuchas tan atenta?"',[['Admitir que sí','e'],['Fingir experiencia musical','d']]],
+ d:['Final: Chiste privado. Ahora tienen un abogado imaginario y ganas de volver mañana.'],
+ e:['Final: Sin prisa. Hablan de su día. Ninguna le pone nombre, y está bien.']}},
+{name:'Midnight Conversations',n:{
+ a:['1:13 a. m. Sol pregunta: "¿Un pez sabe que está mojado?"',[['Debatirlo muy en serio','b'],['Compartir una canción','c']]],
+ b:['Cuarenta mensajes después, Vale dibuja un pez con toalla.',[['Pedir otro dibujo','d'],['Contar por qué no puede dormir','e']]],
+ c:['Escuchan a la vez, cada una desde su cuarto.',[['Quedarse en silencio','e'],['Puntuar la canción con peces','d']]],
+ d:['Final: Museo nocturno. La colección de peces con toalla queda inaugurada.'],
+ e:['Final: Compañía. No arreglan todo, pero la noche pesa menos.']}},
+{name:'Different Worlds',n:{
+ a:['Lía vive en un mundo de papel. Mar, en uno de agua. Solo las une un puerto digital.',[['Construir un barco de papel','b'],['Enviar una burbuja mensajera','c']]],
+ b:['El barco flota un minuto y empieza a deshacerse.',[['Reforzarlo juntas','d'],['Saltar ya','e']]],
+ c:['La burbuja vuelve con una voz: "¿Y si nos vemos a medio camino?"',[['Dibujar un muelle','d'],['Esperar la marea','e']]],
+ d:['Final: El muelle. Cada una construye una mitad y queda un lugar para volver.'],
+ e:['Final: Marea. Se ven solo un momento. Es suficiente para planear el siguiente.']}}];
+function stories(){const{s}=panel('Little Stories','Ficción: tres historias con decisiones.');
+ STORIES.forEach((h,i)=>el('button',`${h.name} (${Object.keys(S.stories[i]||{}).length}/2)`,s).onclick=()=>node(i,'a'));leave(s)}
+function node(i,k){const[text,opts]=STORIES[i].n[k],{s}=panel(STORIES[i].name,text);
+ if(opts)opts.forEach(([label,next])=>el('button',label,s).onclick=()=>node(i,next));
+ else{const got=S.stories[i]||(S.stories[i]={});if(!got[k]){got[k]=true;S.xp+=20;save()}el('button','Otras historias',s).onclick=stories}
+ leave(s)}
+// Zona 9 y final. LA CARTA: cambia este texto por tus palabras antes de compartir
+const CARTA=['Jenn:','Hice este mundito para que lo explores a tu ritmo.','Me gustaría ver anime contigo.','April'];
+let FIN=false,LAN=0;
+const WISH=['Farol 1: por las conversaciones que empiezan sin planearlo.','Farol 2: por las risas en los peores momentos.','Farol 3: por las noches en que la hora no importa.','Farol 4: por los países distintos bajo la misma luna.','Farol 5: por todo lo que todavía no sabemos.'];
+function album(i){const a=S.ans.dia?.J||S.ans.dia?.A,pages=[
+ ['💾','The Beginning','Había una partida a medias. Jenn decidió no dejarla así.'],
+ ['💎','Question Room',a?`Sobre pasar un día juntas quedó escrito: "${a}"`:'Quedaron preguntas abiertas, para contestar con calma.'],
+ ['🃏','Memory Lane','Cartas, campanas y un llavero de cometa que alguna va a perder.'],
+ ['🕹️','Arcade','April juró que iba a ganar. Las máquinas no han querido comentar.'],
+ ['🔭','Astronomy','Aprendieron a buscar figuras donde antes solo había puntos.'],
+ ['👻','Horror Room','Hubo una sombra. Nadie gritó. Según April.'],
+ ['🎅','Santa’s Secret','Las echaron de las casas. Volvieron a entrar. Trabajo en equipo.'],
+ ['📖','Little Stories','Otras vidas, otras decisiones, y siempre alguien esperando respuesta.']];
+ if(i>=pages.length)return talk();const[icon,title,text]=pages[i],{s}=panel(title,`Recuerdo ${i+1} de ${pages.length}`);
+ el('p',icon,s).className='big';el('p',text,s);el('button','Siguiente',s).onclick=()=>{beep(440+i*50,.3,.05);album(i+1)}}
+function talk(){resume();say([['J','Fue un viaje largo para un mundo tan pequeño.'],['A','Te quejas, pero no te fuiste.'],['J','No me estaba quejando.'],['A','Bien. Porque yo tampoco quería que se acabara.'],['','El viento se calma. La luna queda justo frente a ustedes.'],['A','La luna se ve hermosa hoy, ¿no?']],reply)}
+function lanterns(n){LAN=n;if(n>=5)return letter();LAN=n+1;say([['',WISH[n]]],()=>lanterns(n+1))}
+function credits(){const{s}=panel('SAVE SLOT: US','');const w=el('div','',s);w.className='roll';const r=el('div','',w);
+ ['A little world created by April.','Protagonista: Jenn','Compañera sarcástica: April',`Experiencia reunida: ${S.xp}`,`Constelaciones: ${Object.keys(S.sky).length} de 4`,`Finales de la sombra: ${Object.keys(S.ends).length} de 2`,'Niños fastidiosos heridos: ninguno','Orgullo de April: levemente','Gracias por jugar, Jenn.'].forEach(t=>el('p',t,r));
+ el('button','Continuar',s).onclick=theEnd}
+const secretOpen=()=>S.frag&&S.chest&&S.secret;
+const finalOpen=()=>Object.keys(S.stories).length===3;
+function secretRoom(){const{s}=panel('Secret Room','Encontraste los tres objetos.');
+ el('button','Nota pegada en la pared',s).onclick=()=>secretText('Nota','"Reservado para duendes fugitivas y expertas en perder llaves."');
+ el('button','Un balón sospechoso',s).onclick=()=>secretText('Cameo: Rin Itoshi','Rin mira el balón, luego a ustedes. "Qué mediocre escondite." Se lleva el balón y se va.');
+ el('button','Caja con candado',s).onclick=riddle;leave(s)}
+function secretText(t,x){const{s}=panel(t,x);el('button','Atrás',s).onclick=secretRoom}
+function riddle(){const{s,info}=panel('Caja con candado','¿Qué hacen las duendes cuando las echan de una casa?');
+ el('button','Rendirse',s).onclick=()=>info.textContent='La caja no acepta esa actitud.';
+ el('button','Volver a intentarlo juntas',s).onclick=()=>{if(!S.key){S.key=true;S.xp+=40;save()}secretText('Llave de dos jugadoras','Encaja en algo que todavía no conocen.')};
+ el('button','Atrás',s).onclick=secretRoom}
+function finale(){FIN=true;LAN=0;resume();say([['','Con el último encargo entregado, aparece un camino que no estaba en el mapa.'],['J','¿Esto es parte del juego?'],['A','Camina y averígualo.'],['','Suben hasta un mirador. Desde ahí se ve cada sitio por donde pasaron.'],['J','Mira. Desde aquí todo parece cerquita.']],()=>album(0))}
+function reply(){const{s}=panel('La luna se ve hermosa hoy, ¿no?','Jenn responde:');
+ for(const[o,r]of[['Muy hermosa.','Entonces mirémosla un poco más.'],['Quedémonos un rato.','No tengo prisa.'],['Creo que entendí.','No hace falta decir nada más hoy.']])
+  el('button',o,s).onclick=()=>{resume();say([['J',o+' '+r],['','Una estrella fugaz cruza el cielo. Ninguna cuenta qué pidió.'],['A','Antes de irnos. Traje cinco faroles. No preguntes cuánto tardé.']],()=>lanterns(0))}}
+function letter(){const{s}=panel('Una carta',CARTA[0]);CARTA.slice(1).forEach(t=>el('p',t,s));el('button','Abrir la sorpresa',s).onclick=()=>jar(0)}
+function jar(n){const lines=['Una estrella para las risas.','Una para las casas que las echaron.','Una para los anuncios de "un capítulo más".','Una para lo que falta por descubrir.'];
+ const{s}=panel('Frasco de estrellas',n?lines[n-1]:'Toca para sacar una estrella.');el('p','⭐'.repeat(n),s);
+ if(n<4)el('button','Sacar una estrella',s).onclick=()=>{beep(600+n*120,.3,.06);jar(n+1)};
+ else{if(!S.fin){S.fin=true;S.xp+=100;save()}el('p','🎟️ Vale por un capítulo de anime juntas. Sin fecha: cuando quieran.',s);el('button','Ver el cierre',s).onclick=epilogue}}
+function epilogue(){FIN=2;resume();say([['','Otra noche. Países distintos, la misma hora elegida por las dos.'],['J','¿Lista? Le doy play en tres.'],['A','Si lloras, me voy a burlar.'],['J','Es de comedia.'],['A','Entonces si lloras, peor.'],['','Tres. Dos. Uno.'],['','Ven el capítulo entero. Luego dicen que solo uno más.'],['J','Guarda la partida.'],['A','Ya está guardada. En las dos.'],['','La partida que estaba incompleta ya tiene sus dos jugadoras.']],credits)}
+function theEnd(){const extra=S.key&&S.ends.friend&&Object.keys(S.sky).length===4;
+ const{s}=panel('Fin',extra?'SLOT 2 está en blanco. Lo llenan cuando quieran.':'SLOT 1: US. Guardado.');el('p','A little world created by April.',s);
+ el('button','Volver al menú',s).onclick=()=>{FIN=false;menu()};el('button','Seguir explorando',s).onclick=()=>{FIN=false;resume()}}
+function scene(t){if(FIN===2){R('#2a355c',0,0,160,192);R('#1d1b3a',40,30,80,52);R(t%900<450?'#a8e6cf':'#ffc6a8',44,34,72,44);R('#4b3b72',20,132,120,30);R('#6a589a',14,120,132,14);sprite(APR,P1,3.6,7);sprite(JEN,P2,5,7);return}R('#1d1b3a',0,0,160,192);R('#4b3b72',0,96,160,40);ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(122,34,17,0,7);ctx.fill();
+ for(let i=0;i<40;i++)R((t/600+i)%5<1?'#4b3b72':'#f3eefc',(i*53)%160,(i*31)%110,1,1);
+ R('#2f5d55',0,136,160,56);R('#3f8f7b',20,132,120,6);for(let i=0;i<14;i++)R('#ffe27a',(i*37+Math.sin(t/700+i)*9)%160,104+(i*13+Math.cos(t/900+i)*6)%60,1,1);
+ const q=(t%4000)/500;if(q<1)for(let i=0;i<8;i++)R('#f3eefc',20+q*70-i*3,14+q*34-i*1.5,2,1);
+ for(let i=0;i<LAN;i++){const x=16+i*24+Math.sin(t/800+i)*3,y=62+(i%2)*16+Math.sin(t/600+i*2)*4;R('#ffc6a8',x,y,9,11);R('#ffe27a',x+2,y+3,5,6);R('#8c3450',x+2,y+11,5,2)}
+ sprite(JEN,P2,3.6,7.3);sprite(APR,P1,4.5,7.3)}
+// Mochila: mapa, inventario, logros, récords y ajustes
+function bag(){const{s}=panel('Mochila',`Nivel ${1+(S.xp/200|0)}, ${S.xp} XP`);
+ for(const[n,f]of[['Mapa',worldMap],['Inventario',inventory],['Logros y récords',trophies],['Ajustes',settings],...(CLOUD?[['Mensajes',messages],['Cuenta',account]]:[]),['Seguir',resume]])el('button',n,s).onclick=f}
+const back=s=>el('button','Atrás',s).onclick=bag;
+function worldMap(){const{s}=panel('Mapa','Viaja a las zonas que ya abriste.');
+ [['The Beginning',1,1,2,9],['Question Room',S.met,2,4,9],['Memory Lane',S.all,3,4,9],['Arcade',S.chest,4,4,9],['Astronomy',skyOpen(),5,4,9],['Horror Room',skyDone(),6,4,10],["Santa's Secret",ended(),7,4,10]]
+ .forEach(([n,open,r,x,y])=>{if(!open)return el('p','🔒 '+n,s);el('button',n,s).onclick=()=>{calm();resume();go3(r,x,y,y+1,'up');if(r===6)enterHorror()}});back(s)}
+const list=(title,items)=>{const{s}=panel(title,items.length?'':'Todavía nada.');items.forEach(t=>el('p',t,s));back(s)};
+function inventory(){list('Inventario',[[S.frag,'★ Fragmento de estrella'],[S.chest,'☄️ Llavero de cometa'],[S.h.m,'🧸 Osito'],[S.santa?.hat,'🎩 Gorro de duende legendario'],[S.key,'🗝️ Llave de dos jugadoras'],[S.fin,'🎟️ Vale de anime']].filter(a=>a[0]).map(a=>a[1]))}
+function trophies(){const r={hc:'Heart Catcher',sr:'Star Runner',tp:'Platformer',bp:'Bubble Pop',dc:'Dodge',normal:'Cartas (intentos)',hard:'Cartas difícil (intentos)'};
+ list('Logros y récords',[...[[S.met,'April encontrada'],[S.secret,'Amiga de los árboles'],[S.all,'Cuatro cristales'],[S.chest,'Buena memoria'],[Object.keys(S.sky).length===4,'Atlas completo'],[S.santa?.done,'Berrinche vencido'],[Object.keys(S.ends).length===2,'Sin miedo a la sombra'],[S.fin,'Fin del SLOT 1']].filter(a=>a[0]).map(a=>'🏆 '+a[1]),
+ ...Object.entries(S.rec).map(([k,v])=>`${r[k]||r[k.slice(0,-1)]+' difícil'}: ${v}`)])}
+function settings(){const{s}=panel('Ajustes','Volumen');const f=el('input','',s);f.type='range';f.min=0;f.max=1;f.step=.1;f.value=vol;f.setAttribute('aria-label','Volumen');f.oninput=()=>{vol=S.vol=+f.value;save();beep(440,.1,.05)};
+ el('button',muted?'Activar sonido':'Silenciar',s).onclick=()=>{muted=!muted;settings()};back(s)}
+const CLOUD=!!(SB_URL&&SB_KEY),EMAIL={April:'april@example.com',Jenn:'jenn@example.com'};
+let ses=null,ver=0,pushT=0;
+const keep=()=>{try{localStorage.setItem('ss1s',JSON.stringify(ses))}catch(e){}};
+async function auth(type,body){const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${type}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);ses=await r.json();keep()}
+async function api(path,body,method,retry=true){const r=await fetch(SB_URL+'/rest/v1/'+path,{method:method||(body?'POST':'GET'),headers:{apikey:SB_KEY,Authorization:'Bearer '+ses.access_token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ if(r.status===401&&retry){await auth('refresh_token',{refresh_token:ses.refresh_token});return api(path,body,method,false)}
+ if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}
+// Une dos partidas sin perder avances
+function merge(a,b,k){if(a===undefined||a===null)return b;if(b===undefined||b===null)return a;
+ if(typeof a==='boolean')return a||b;if(typeof a==='number')return ['x','y','px','py','room','house','vol'].includes(k)?a:['normal','hard'].includes(k)?Math.min(a,b):Math.max(a,b);
+ if(typeof a==='string')return a||b;if(Array.isArray(a))return a;
+ const o={};for(const i of new Set([...Object.keys(a),...Object.keys(b)]))o[i]=['h','got'].includes(i)?a[i]??b[i]:merge(a[i],b[i],i);return o}
+async function pull(){const[row]=await api('progress?id=eq.1&select=data,version');ver=row.version;const m=merge(load(),row.data.xp===undefined?null:row.data);if(m)localStorage.setItem('ss1',JSON.stringify(m));if(playing&&m)S=merge(S,m)}
+function cloudPush(){if(!CLOUD||!ses)return;clearTimeout(pushT);pushT=setTimeout(async()=>{try{let v=await api('rpc/save_progress',{d:S,v:ver});
+  if(v===null){await pull();v=await api('rpc/save_progress',{d:S,v:ver})}if(v!==null){ver=v;hud('Guardado y sincronizado')}}catch(e){hud('Sin conexión: guardado aquí')}},800)}
+async function enter(){try{await pull();const[c]=await api('letter?select=body');if(c?.body)CARTA.splice(0,CARTA.length,...c.body.split('\n').filter(Boolean))}catch(e){}menu()}
+function login(who){const{s,info}=panel(who,who==='Jenn'?'Escribe el código de acceso':'Escribe tu contraseña');const f=el('input','',s);f.type='password';f.setAttribute('aria-label','Código');
+ el('button','Entrar',s).onclick=async()=>{info.textContent='Comprobando…';try{await auth('password',{email:EMAIL[who],password:f.value});await enter()}catch(e){info.textContent='No se pudo entrar. Revisa el código y la conexión; si fallaste varias veces, espera.'}};
+ el('button','Atrás',s).onclick=cloudStart}
+function cloudStart(){try{ses=JSON.parse(localStorage.getItem('ss1s'))}catch(e){}if(ses)return enter();screen('SAVE SLOT: US','¿Quién juega?',[['Soy Jenn',()=>login('Jenn')],['Soy April',()=>login('April')]])}
+const isApril=()=>ses?.user?.email===EMAIL.April;
+async function messages(){const{s,info}=panel('Mensajes','Cargando…');const list=el('div','',s);list.className='card';
+ const f=el('input','',s);f.maxLength=500;f.setAttribute('aria-label','Mensaje');
+ el('button','Enviar',s).onclick=async()=>{if(!f.value.trim())return;try{await api('messages',{body:f.value.trim()});messages()}catch(e){info.textContent='No se envió. Tu texto sigue aquí.'}};
+ el('button','Actualizar',s).onclick=messages;el('button','Volver',s).onclick=resume;
+ try{const m=await api('messages?select=*&order=created_at.asc');info.textContent=m.length?'':'Todavía no hay mensajes.';
+  for(const x of m){const mine=x.sender===ses.user.id,me=isApril()?'April':'Jenn',other=isApril()?'Jenn':'April';el('b',`${mine?me+' → '+other:other+' → '+me} · ${new Date(x.created_at).toLocaleString()}${mine?(x.read_at?' · leído':' · sin leer'):''}`,list);el('p',x.body,list)}
+  await api('rpc/mark_read',{})}catch(e){info.textContent='No se pudieron cargar los mensajes.'}}
+function account(){const{s,info}=panel('Cuenta',isApril()?'April (administradora)':'Jenn');
+ if(isApril()){const f=el('input','',s);f.type='password';f.setAttribute('aria-label','Nuevo código');el('button','Cambiar código de Jenn',s).onclick=async()=>{try{await api('rpc/set_jenn_code',{code:f.value});info.textContent='Código cambiado.'}catch(e){info.textContent='No se cambió. Usa al menos 8 caracteres.'}}}
+ el('button','Cerrar sesión',s).onclick=()=>{ses=null;try{localStorage.removeItem('ss1s');localStorage.removeItem('ss1')}catch(e){}cloudStart()};el('button','Volver',s).onclick=resume}
+if(typeof addEventListener==='function')addEventListener('online',()=>cloudPush());
+const $=s=>document.querySelector(s),ctx=$('#c').getContext('2d');
+const MAP=['TTTTTTTTTT','T....T...T','T..C.....T','T....T...T','T.TT.....T','T.....TT.T','T..T.....T','T....T...T','T.T....T.T','T......T.T','T....T...T','TTTTTTTTTT'];
+const fresh=()=>({x:2,y:9,dir:'up',frag:false,met:false,secret:false,taps:0,xp:0,room:1,ans:{},all:false,mem:{},rec:{},chest:false,sky:{},h:{},ends:{},soft:false,santa:null,house:0,stories:{},key:false,fin:false,vol:1});
+const ended=()=>Object.keys(S.ends).length>0;
+const MAP5=['WWWWWWWWWW','W........W','W.5....6.W','W........W','W........W','W........W','W.7....8.W','W........W','W........W','W........W','W........W','WWWWDWWWWW'];
+const skyOpen=()=>['hc','sr','tp','bp','dc'].some(k=>S.mem[k]);
+const MAP3=['WWWWWWWWWW','W........W','W.M....Q.W','W........W','W........W','W...X....W','W........W','W.O......W','W........W','W........W','W........W','WWWWDWWWWW'];
+const MAP4=['WWWWWWWWWW','W........W','W........W','W.H....R.W','W........W','W.P....B.W','W........W','W...Z....W','W........W','W........W','WWWWDWWWWW'];
+const skyDone=()=>Object.keys(S.sky).length>0;
+const ICON={'?':'🚪','*':'✉️',K:'📖','!':'🏠','@':'🏠','#':'🏠',s:'🎅',f:'🗄️',a:'📜',b:'📜',c:'📜',L:'🔒',5:'🔭',6:'🔭',7:'🔭',8:'🔭',P:'👾',B:'🫧',Z:'🌀',H:'💗',R:'⭐',M:'🃏',Q:'🔔',O:'🖼️',X:'🎁'};
+const MAP2=['WWWWWWWWWW','W........W','W.1....2.W','W........W','W........W','W........W','W.3....4.W','W........W','W........W','W........W','W........W','WWWWDWWWWW'];
+let S=fresh(),lines=[],held=null,last=0,playing=false,done=null;
+const load=()=>{try{const o=JSON.parse(localStorage.getItem('ss1'));return o&&{...fresh(),...o}}catch(e){return null}};
+function save(){try{localStorage.setItem('ss1',JSON.stringify(S));hud('Guardado en este dispositivo');cloudPush()}catch(e){hud('No se pudo guardar')}}
+function hud(t){$('#hud').textContent=t||`XP ${S.xp}  ${S.frag?'★ Fragmento':''}`;if(t)setTimeout(()=>hud(),1400)}
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const at=(x,y)=>S.room==6?MAP6[y][x]:S.room==1&&x==7&&y==6&&S.frag&&secretOpen()?'?':S.room==7&&x==7&&y==8&&finalOpen()?'*':S.room==7?(x==7&&y==4&&S.santa?.done?'K':MAP7[y][x]):S.room==8?MAP8[y][x]:S.room==5?(x==9&&y==5&&ended()?'Y':x==4&&y==0&&skyDone()?'V':MAP5[y][x]):S.room==4?(x==4&&y==0&&skyOpen()?'E':MAP4[y][x]):S.room==3?(x==4&&y==0&&S.chest?'A':MAP3[y][x]):S.room==2?(x==4&&y==0&&S.all?'N':MAP2[y][x]):(x==8&&y==1)?(S.met?'D':'J'):(x==7&&y==6&&!S.frag)?'F':MAP[y][x];
+function say(l,cb){lines=[...l];done=cb;next()}
+function next(){const d=$('#dlg');if(!lines.length){d.hidden=true;const f=done;done=null;f&&f();return}const[w,t]=lines.shift();d.hidden=false;d.querySelector('b').textContent=T[w]||'';d.querySelector('p').textContent=t;beep(660,.07)}
+function move(k){if(FIN)return;S.dir=k;const x=S.x+D[k][0],y=S.y+D[k][1];if(at(x,y)!=='.')return;S.px=S.x;S.py=S.y;S.x=x;S.y=y;beep(110,.05,.03)}
+function act(){if(!playing)return;if(G)return jump();if(!$('#dlg').hidden)return next();const x=S.x+D[S.dir][0],y=S.y+D[S.dir][1],c=at(x,y);
+ if(c==='D'||c==='N'||c==='A'||c==='E'||c==='V'||c==='Y')return travel(c);
+ if(c==='M')return choose('Cartas','Encuentra las parejas y sus mensajes.',match);
+ if(c==='Q')return choose('Campanas','Repite la secuencia de luces.',sequence);
+ if(c==='O')return choose('Escena','Memoriza y descubre el objeto intruso en 3 rondas.',observe);
+ if(c==='X')return chest();
+ if(S.room==7&&'!@#'.includes(c))return enterHouse('!@#'.indexOf(c));
+ if(c==='s')return santa();
+ if(c==='K')return stories();
+ if(c==='?')return secretRoom();
+ if(c==='*')return finale();
+ if(c==='f')return search(x,y);
+ if(S.room==6&&'abcmL'.includes(c))return look(c);
+ if('5678'.includes(c))return telescope(+c-5);
+ if(c==='H')return catcher();
+ if(c==='R')return runner();
+ if('PBZ'.includes(c))return play2({P:'tp',B:'bp',Z:'dc'}[c]);
+ if('1234'.includes(c))return ask(+c-1,0);
+ if(c==='C')say(T.console,save);
+ else if(c==='F'){S.frag=true;S.xp+=20;say(T.frag,save)}
+ else if(c==='J'&&!S.met){if(!S.frag)say(T.noFrag);else say(T.meet,()=>{S.met=true;S.xp+=50;S.px=S.x;S.py=S.y+1;save()})}
+ else if(S.room==1&&(x==1&&y==4||(c==='T'&&x==2&&y==4))){if(!S.secret&&++S.taps>=3){S.secret=true;S.xp+=30;say(T.secret,save)}else say(T.tree)}}
+// Avatares originales: h pelo, s piel, e ojos, c ropa, x detalle
+const APR=['...hhhhhh...', '..hhhhhhhh..', '.hhhhhhhhxx.', '.hhhsshshhh.', '.hssssssssh.', '.hsessssesh.', '.hsessssesh.', '.hbssssssbh.', '.hhsssssshh.', '.hh..ss..hh.', '...cccccc...', '..sccxxccs..', '..s.cccc.s..', '..s..xx..s..', '....cccc....', '...cccccc...', '..cccccccc..', '....s..s....', '....s..s....', '...oo..oo...'];
+const JEN=['...hhhhhh...', '..hhhhhhhh..', '.hhhhhhhxhh.', '.hhhsshshhh.', 'hhsssssssshh', 'hhsesssseshh', 'hhsesssseshh', 'hhbssssssbhh', 'hhhsssssshhh', 'hhh..ss..hhh', 'hhhcccccchhh', 'hhsccxxccshh', 'hhs.cccc.shh', '.hs..xx..sh.', '.h..cccc..h.', '...cccccc...', '..cccccccc..', '....s..s....', '....s..s....', '...oo..oo...'];
+const P1={'s': '#ffe4d6', 'e': '#3a2440', 'b': '#ff9bb0', 'h': '#7a4a2e', 'c': '#ffab91', 'x': '#e8455f', 'o': '#8c3450'},P2={'s': '#ffe4d6', 'e': '#3a2440', 'b': '#ff9bb0', 'h': '#f08fbf', 'c': '#8fe3cc', 'x': '#ffe27a', 'o': '#2f6f73'};
+const R=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+function sprite(g,p,x,y){const elf=!FIN&&(S.room===7||S.room===8),px=x*16+2,py=y*16-4;if(elf)p={...p,c:'#3fae62',x:'#e8455f',o:'#3fae62'};
+ g.forEach((r,j)=>{if(elf&&j===16)r='..c.c..c.c..';if(elf&&j===17)r='....x..x....';[...r].forEach((k,i)=>{if(p[k])R(p[k],px+i,py+j,1,1)})});
+ if(elf){R('#3fae62',px+4,py-3,4,1);R('#3fae62',px+3,py-2,6,2);R('#3fae62',px+2,py,8,1);R('#e8455f',px+2,py+1,8,2);R('#3fae62',px+8,py-4,2,2);R('#ffe27a',px+10,py-4,2,2)}}
+function draw(t){
+ ctx.setTransform(2,0,0,2,0,0);if(FIN)return scene(t);
+ [MAP,MAP2,MAP3,MAP4,MAP5,MAP6,MAP7,MAP8][S.room-1].forEach((r,y)=>[...r].forEach((c,x)=>{R((x+y)%2?'#2e3a63':'#2a355c',x*16,y*16,16,16);
+  if(c==='T'){R('#5a3f55',x*16+6,y*16+10,4,6);R('#3f8f7b',x*16+2,y*16+2,12,10);R('#a8e6cf',x*16+4,y*16+3,3,2)}
+  if(c==='W'){R('#4b3b72',x*16,y*16,16,16);R('#6a589a',x*16,y*16,16,3)}
+  if(c==='D'||(S.room==1&&S.met&&x==8&&y==1)||(S.room==2&&S.all&&x==4&&y==0)||(S.room==3&&S.chest&&x==4&&y==0)||(S.room==4&&skyOpen()&&x==4&&y==0)||(S.room==5&&skyDone()&&x==4&&y==0)||(S.room==5&&ended()&&x==9&&y==5)){R('#ffc6a8',x*16+2,y*16,12,16);R('#4b3b72',x*16+4,y*16+3,8,13)}
+  if('1234'.includes(c)){const lit=Q[c-1].list.every(q=>S.ans[q.id]);R(lit?'#ffe27a':'#a8e6cf',x*16+5,y*16+2,6,12);R('#f3eefc',x*16+6,y*16+4,2,4)}
+  if(S.room==7&&x==7&&y==4&&S.santa?.done)c='K';
+  if(S.room==1&&x==7&&y==6&&secretOpen())c='?';
+  if(S.room==7&&x==7&&y==8&&finalOpen())c='*';
+  if(ICON[c]){ctx.font='12px sans-serif';ctx.fillText(ICON[c],x*16+1,y*16+13)}
+  if(c==='C'){R('#ffc6a8',x*16+2,y*16+2,12,12);R(t%1000<500?'#1d1b3a':'#4b3b72',x*16+4,y*16+4,8,5)}}));
+ if(S.room==1&&!S.frag){const b=Math.sin(t/300)*2;R('#ffe27a',7*16+6,6*16+3+b,4,10);R('#ffe27a',7*16+3,6*16+6+b,10,4)}
+ if(!S.met)sprite(APR,P1,8,1);else sprite(APR,P1,S.px??S.x,S.py??S.y);
+ sprite(JEN,P2,S.x,S.y);if(S.room==6)darkness();if(S.room==8){ctx.font='13px sans-serif';kids.forEach(k=>ctx.fillText('🧒',k.x*16+1,k.y*16+13))}}
+let pt=0;
+function loop(t){const dt=Math.min((t-pt)/1000,.05);pt=t;if(G){if(playing)tick(dt);if(G)drawGame()}else{if(playing&&held&&$('#dlg').hidden&&t-last>170){move(held);last=t}horrorStep(dt);kidStep(dt);draw(t)}requestAnimationFrame(loop)}
+function screen(title,sub,btns){const s=$('#screen');s.hidden=false;s.innerHTML=`<h1>${title}</h1><p>${sub}</p>`;btns.forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{startAudio();f()};s.append(b)})}
+function play(st){vol=st.vol??1;FIN=false;kids=[];calm();G=null;S=st;playing=true;$('#screen').hidden=true;$('#dlg').hidden=true;lines=[];done=null;hud()}
+const sound=back=>[muted?'Activar sonido':'Silenciar',()=>{muted=!muted;back()}];
+let sure=false;
+function menu(){FIN=false;G=null;playing=false;const old=load(),b=[];if(old)b.push(['Continuar',()=>play(old)]);
+ b.push([sure?'Sí, borrar y empezar':'Nueva partida',()=>{if(old&&!sure){sure=true;return menu()}sure=false;play(fresh());say(T.intro,save)}],sound(menu));if(CLOUD&&old)b.splice(1,1);
+ screen('SAVE SLOT: US','A little world created by April.',b)}
+function resume(){playing=true;$('#screen').hidden=true}
+function go3(room,x,y,py,dir){Object.assign(S,{room,x,y,px:x,py,dir});save();say(room==2?T.room:room==3?T.lane:room==4?T.arcade:room==5?T.sky:[])}
+function travel(c){if(c==='Y'){go3(7,4,10,10,'up');say([['','Santa\'s Secret. Habla con Santa.'],['A','Me veo ridícula de duende.'],['J','Nos vemos ridículas. Es trabajo en equipo.']])}else if(S.room==8)leaveHouse();else if(S.room==7)go3(5,8,5,5,'left');else if(c==='V'){go3(6,4,10,10,'up');enterHorror()}else if(S.room==6)go3(5,4,1,2,'down');else if(c==='E')go3(5,4,9,10,'up');else if(S.room==5)go3(4,4,1,2,'down');else if(c==='N')go3(3,4,9,10,'up');else if(c==='A')go3(4,4,9,10,'up');else if(S.room==4)go3(3,4,1,2,'down');else if(S.room==1)go3(2,4,9,10,'up');else if(S.room==2)go3(1,8,2,3,'down');else go3(2,4,1,2,'down')}
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function answer(id,a,j){if(!a&&!j)return;if(!S.ans[id])S.xp+=10;S.ans[id]={A:a,J:j};save()}
+function ask(n,i){const q=Q[n].list[i];if(!q){resume();if(!S.all&&Q.every(c=>c.list.every(x=>S.ans[x.id]))){S.all=true;S.xp+=40;save();say(T.all,results)}return}
+ playing=false;held=null;screen(Q[n].name,'',[]);const s=$('#screen'),inp={};el('p',q.q,s);
+ for(const w of ['A','J']){el('label',T[w],s);const f=inp[w]=el('input','',s);f.maxLength=140;f.value=S.ans[q.id]?.[w]||'';f.setAttribute('aria-label','Respuesta de '+T[w]);
+  if(q.opts){const row=el('div','',s);row.className='chips';q.opts.forEach(o=>el('button',o,row).onclick=()=>f.value=o)}}
+ el('button','Guardar respuesta',s).onclick=()=>{answer(q.id,inp.A.value.trim(),inp.J.value.trim());ask(n,i+1)};
+ el('button','Volver a la sala',s).onclick=resume}
+function results(){playing=false;held=null;const n=Object.keys(S.ans).length;screen('Respuestas','★'.repeat(n)+'☆'.repeat(Math.max(0,8-n)),[]);const s=$('#screen');
+ for(const c of Q)for(const q of c.list){const a=S.ans[q.id];if(!a)continue;const d=el('div','',s);d.className='card';el('b',q.q,d);el('p','April: '+(a.A||'sin responder'),d);el('p','Jenn: '+(a.J||'sin responder'),d);if(a.A&&a.A===a.J)el('p','✨ Coincidieron',d)}
+ el('button','Seguir',s).onclick=resume}
+function pause(){if(!playing)return;playing=false;held=null;screen('Pausa',`XP ${S.xp}. Fragmento: ${S.frag?'sí':'no'}. Secreto: ${S.secret?'sí':'no'}.`,[['Mochila',bag],['Seguir',()=>{playing=true;$('#screen').hidden=true}],sound(()=>{playing=true;pause()}),...(G?[['Salir del minijuego',()=>{G=null;resume()}]]:[['Ver respuestas',results]]),...(S.room==6?[['Sustos reducidos: '+(S.soft?'sí':'no'),()=>{S.soft=!S.soft;save();playing=true;pause()}]]:[]),['Menú principal',menu]])}
+document.querySelectorAll('[data-d]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();held=b.dataset.d;last=0};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>held=null});
+$('#a').onclick=()=>{if(!G)act()};
+$('#c').onpointerdown=e=>{if(G?.kind!=='bp'||!playing)return;const r=e.target.getBoundingClientRect(),k=Math.min(r.width/160,r.height/192);pop((e.clientX-r.left-(r.width-160*k)/2)/k,(e.clientY-r.top-(r.height-192*k)/2)/k)};$('#a').onpointerdown=()=>{if(playing)jump()};$('#p').onclick=pause;$('#dlg').onclick=next;
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+onkeydown=e=>{if(!playing)return;if(KEYS[e.key]){e.preventDefault();if(held!==KEYS[e.key]){held=KEYS[e.key];last=0}}else if((e.key===' '||e.key==='Enter'||e.key==='e')&&!e.repeat){e.preventDefault();act()}else if(e.key==='Escape')pause()};
+onkeyup=e=>{if(KEYS[e.key]===held)held=null};
+document.onvisibilitychange=()=>{if(document.hidden&&playing)pause()};
+screen('Cargando…','Insertando cartucho',[]);setTimeout(CLOUD?cloudStart:menu,1200);requestAnimationFrame(loop);
+</script></body></html>
